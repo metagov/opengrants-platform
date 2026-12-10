@@ -17,6 +17,20 @@
 **Depends on:** SDF access to the Airtable payment records (groups 1, 2, 3, 5). Groups 3 and 4 code changes: nothing.
 **Added:** 2026-10-10
 
+## [IMPORTANT] Index Octant live: epochs 8 onward are missing, including Epoch 13 (privacy round)
+**What:** Bring Octant into the pipeline as a live source and cover every finished epoch:
+  1. Add a bronze Octant asset that pulls from the Octant backend API (`/epochs/current`, `/epochs/info/{n}`, plus the per-epoch project, allocation and reward endpoints), with a schema map and silver `grant_pools`, `projects` and `grant_applications` tables like the other systems.
+  2. Index every finished epoch, not a fixed range. Epoch 13, the privacy round, closed its allocation window in October 2026 and should be included.
+  3. Take each epoch's dates from the API instead of the hardcoded list.
+  4. Run it on a schedule (or a sensor on `/epochs/current`) so new epochs arrive without a code change.
+  5. Point the Gateway's Octant adapter at our silver tables, or at least remove its cap, so the API, MCP server and dashboard agree.
+**Why:** Octant has never been in the pipeline. It only exists as a live pass-through in the Gateway (`Grants-Gateway-API/server/adapters/octant.ts`), and that adapter is hardcoded to epochs 1 to 7 (`Math.min(7, currentEpoch - 1)`, commented "epochs 1-7 as requested") with close dates typed in up to 2025-09-20 (epoch 7). Every later epoch is silently dropped, so OpenGrants misses about a year of Octant funding, including the privacy round. Octant is one of the largest Ethereum funders still running, and it matters for the EF Funding Coordination conversation.
+**Pros:** Current Octant data in the data lake, the API and the dashboard; Octant joins gold cross-platform metrics; no more manual edits per epoch.
+**Cons:** A new source to maintain; the Octant API's per-epoch endpoints and rate limits need checking first.
+**Context:** The cap dates from before the 2026-03-02 server restore; no commit explains it beyond "as requested". `backend.mainnet.octant.app` is the API host. Found 2026-12-10 while mapping Ethereum coverage for EF.
+**Depends on:** Nothing.
+**Added:** 2026-12-10
+
 ## Diagnostic check for missing SCF tables (before runs and deploys)
 **What:** Add a read-only check that fails loudly when a published SCF table is missing or empty:
   1. A script (`scripts/scf_health_check.py`) that reports, for every `bronze_scf_*`, `silver_scf_*` and `archive_scf_*` table: whether it exists, in which database and schema, its row count, and when silver last published (`max(last_seen_at)` in `archive_scf_published_ids`).
